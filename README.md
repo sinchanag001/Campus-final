@@ -106,4 +106,52 @@ python -m pip install -r student_app/requirements.txt
 
 Create a `.env` file in the root directory and configure the required environment variables.
 
-Add your
+Add your SMTP credentials, email action secret, and application URL as required by the project.
+
+**Important:** Never upload `.env` or private credentials to GitHub.
+
+### 5. Start the Application
+
+```bash
+npm start
+```
+
+If the student timetable Flask service is not started automatically, open another terminal:
+
+```bash
+cd student_app
+python app.py
+```
+
+### 6. Open the Website
+
+```text
+http://localhost:3000
+```
+
+## 🎯 Project Objectives
+
+- Simplify navigation within the campus.
+- Provide an interactive and immersive campus exploration experience.
+- Help students locate faculty members and their cabins.
+- Streamline faculty appointment requests and communication.
+- Provide convenient access to student timetable information.
+- Improve campus safety through emergency assistance.
+
+## 🔮 Future Scope
+
+- Enhanced indoor navigation.
+- Improved real-time positioning.
+- Integration with additional campus services.
+- More advanced 3D campus visualization.
+- Mobile application support.
+
+## 👩‍💻 Developed For
+
+**RNS Institute of Technology (RNSIT)**  
+Computer Science and Engineering
+
+---
+
+**RNSIT Smart Campus Navigation System**  
+*Making campus exploration smarter, simpler, and more accessible.*
