@@ -397,7 +397,7 @@ function route(from,b){PF.go(from,b)}
 const info=$('#info');
 function select(b,fly){sel=b;BL.forEach(o=>o.ed.visible=o.name===b.name);document.querySelectorAll('.it').forEach(e=>{const on=e.dataset.n===b.name;e.classList.toggle('on',on);if(on&&!fly&&!e.matches(':hover'))e.scrollIntoView({block:'nearest',behavior:'smooth'})});
  info.hidden=false;info.innerHTML=`<h3>${b.name}</h3><p>${b.info}</p><p>${b.prop?'<em>Proposed — shown as a translucent footprint</em>':b.open?'<em>Open area · layout is a provisional estimate</em>':`${b.fl?b.fl+' storeys · ':''}≈${Math.round(b.H)} m tall<br><em>Heights &amp; facades are provisional estimates</em>`}</p><p><button class="b" id="go">Navigate here</button> <button class="b" id="st">Start here</button></p><p><small>From: ${start.n}</small></p>`;
- $('#go').onclick=()=>{if(walk)start={n:'Your position',x:pos.x,z:pos.z};route(start,b)};$('#st').onclick=()=>{start={n:b.name,x:door(b)[0],z:door(b)[1]};select(b);toast('Route start set to '+b.name)};
+ $('#go').onclick=()=>nav(b);$('#st').onclick=()=>{start={n:b.name,x:door(b)[0],z:door(b)[1]};select(b);toast('Route start set to '+b.name)};
  if(fly&&!walk){fl={t:0,t0:orbit.target.clone(),t1:new T.Vector3(b.x,0,b.z),p0:C.position.clone(),p1:new T.Vector3(b.x+15,55,b.z+90)}}}
 const q=$('#q'),list=$('#list'),side=$('#side'),so=$('#so');
 const NAVSVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg>';
@@ -409,9 +409,12 @@ const catOf=b=>META[b.id][0];
 const hl=n=>BL.forEach(o=>o.ed.visible=!!n&&o.name===n);
 function arrived(b){clearRoute();const e=$('#arr');e.textContent='✔ Arrived at '+b.name;e.classList.add('on');clearTimeout(arrived.k);arrived.k=setTimeout(()=>e.classList.remove('on'),3500)}
 // FIX: no more teleporting to the destination. In Walk mode the route starts from where you are standing.
-function nav(b){select(b,true);
- if(walk)start={n:'Your position',x:pos.x,z:pos.z};
- route(start,b);if(innerWidth<700)side.classList.add('closed'),so.classList.add('show')}
+function nav(b){
+ clearRoute();select(b,false);
+ const [dx,dz]=door(b);start={n:b.name,x:dx,z:dz};fl=null;
+ if(walk){pos.set(dx,1.7,dz);yaw=Math.atan2(-(b.x-dx),-(b.z-dz));pit=0}
+ else{orbit.target.set(b.x,0,b.z);C.position.set(b.x+15,55,b.z+90);orbit.update()}
+ if(innerWidth<700)side.classList.add('closed'),so.classList.add('show')}
 function render(){const v=q.value.toLowerCase().trim();list.innerHTML='';let n=0,last='';
  items.forEach(b=>{const m=META[b.id];if(cat!=='all'&&m[0]!==cat)return;const nm=b.name,sub=m[2];if(v&&!(nm+' '+b.info+' '+sub).toLowerCase().includes(v))return;n++;
   if(cat==='all'&&m[0]!==last){last=m[0];const h=document.createElement('h4');h.textContent=CAT[m[0]][0];list.appendChild(h)}
@@ -585,7 +588,7 @@ const clk=new T.Clock();
   pos.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;pos.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;resolve(pos);
   C.position.set(pos.x,1.7+(f||r?Math.sin(t*9)*.04:0),pos.z);C.rotation.set(pit,yaw,0);
   // FIX: live "metres to go" readout while following the route; arrival still triggers within 6 m
-  {const d=PF.dest(),h=$('#hint');if(d){const[dx,dz]=door(d),dist=Math.hypot(pos.x-dx,pos.z-dz);h.hidden=false;h.textContent='➤ Follow the black line to '+d.name+' · '+Math.round(dist)+' m to go';if(dist<6)arrived(d)}}}
+  {const d=PF.dest(),h=$('#hint');if(d){const[dx,dz]=door(d),dist=Math.hypot(pos.x-dx,pos.z-dz);if(dist<6)arrived(d)}}}
  else{if(fl){fl.t=Math.min(1,fl.t+dt*.8);const e=fl.t*fl.t*(3-2*fl.t);orbit.target.lerpVectors(fl.t0,fl.t1,e);C.position.lerpVectors(fl.p0,fl.p1,e);if(fl.t>=1)fl=null}orbit.update()}
  rm.opacity=.65+.3*Math.sin(t*4);
  const az=walk?yaw:orbit.getAzimuthalAngle();$('#ndl').style.transform=`rotate(${180+az*57.2958}deg)`;
