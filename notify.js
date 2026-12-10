@@ -1,49 +1,52 @@
 
-// Email sender
-// Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS,
-// MAIL_FROM and SMTP_SECURE in your .env file.
-
-let transporter = null;
-
-console.log('SMTP enabled:', !!process.env.SMTP_HOST);
-
-if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-  try {
-    transporter = require('nodemailer').createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === '1',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-  } catch (e) {
-    console.warn('nodemailer not available:', e.message);
-  }
-}
+// UniVerse email sender using Resend HTTPS API
 
 async function send({ to, subject, text, html }) {
   if (!to) return false;
 
-  if (!transporter) {
-    console.log(`[email not sent] to=${to} | ${subject}`);
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM || 'UniVerse <onboarding@resend.dev>';
+
+  if (!apiKey) {
+    console.error('Email not sent: RESEND_API_KEY is missing.');
     return false;
   }
 
   try {
-    await transporter.sendMail({
-      from: process.env.MAIL_FROM || process.env.SMTP_USER,
-      to,
-      subject,
-      text,
-      ...(html ? { html } : {})
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject,
+        text,
+        ...(html ? { html } : {})
+      })
     });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error('Resend email failed:', result);
+      return false;
+    }
+
+    console.log('Email sent successfully:', result.id);
     return true;
-  } catch (e) {
-    console.error('email failed:', e.message);
+
+  } catch (error) {
+    console.error('Email delivery error:', error.message);
     return false;
   }
 }
 
-module.exports = { send, enabled: !!transporter };
+module.exports = {
+  send,
+  get enabled() {
+    return !!process.env.RESEND_API_KEY;
+  }
+};
