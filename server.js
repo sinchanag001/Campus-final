@@ -7,6 +7,7 @@ const express = require('express');
 const Database = require('better-sqlite3');
 const crypto = require('crypto');
 const http = require('http');
+const https = require('https');
 const { spawn } = require('child_process');
 const path = require('path');
 const { createAvailability, toMin, toHHMM } = require('./availability');
@@ -1065,86 +1066,75 @@ app.get('/api/sos', (req, res) => {
 
 // ================= STUDENT TIMETABLE SERVICE =================
 
-const studentDir = path.join(__dirname, 'student_app');
-
-let studentProcess = null;
-
-function startStudentService() {
-  const py =
-    process.env.PYTHON ||
-    (process.platform === 'win32' ? 'python' : 'python3');
-
-  studentProcess = spawn(py, ['app.py'], {
-    cwd: studentDir,
-
-    env: {
-      ...process.env,
-      DB_PATH: path.join(studentDir, 'timetable.db'),
-      STUDENT_PORT: '5000'
-    },
-
-    stdio: 'inherit'
-  });
-
-  studentProcess.on('error', (err) => {
-    console.error(
-      'Could not start Student Search Flask service. Install Python requirements and check PYTHON setting.',
-      err.message
-    );
-  });
-
-  studentProcess.on('exit', (code) => {
-    if (code && code !== 0) {
-      console.error(
-        'Student Search service exited with code',
-        code
-      );
-    }
-  });
-}
+const STUDENT_SERVICE_URL =
+  process.env.STUDENT_SERVICE_URL || 'http://127.0.0.1:5000';
 
 app.use('/student-api', (req, res) => {
-  const options = {
-    hostname: '127.0.0.1',
-    port: 5000,
+  const proxyPath =
+    req.originalUrl.replace(/^\/student-api/, '') || '/';
 
-    path: req.originalUrl.replace(/^\/student-api/, ''),
+  const target = new URL(proxyPath, STUDENT_SERVICE_URL);
 
+  const transport =
+    target.protocol === 'https:' ? https : http;
+
+  const proxy = transport.request({
+    hostname: target.hostname,
+    port: target.port || (target.protocol === 'https:' ? 443 : 80),
+    path: target.pathname + target.search,
     method: req.method,
-
     headers: {
       ...req.headers,
-      host: '127.0.0.1:5000'
+      host: target.host
     }
-  };
-
-  const proxy = http.request(options, (upstream) => {
+  }, (upstream) => {
     res.writeHead(
       upstream.statusCode || 502,
       upstream.headers
     );
-
     upstream.pipe(res);
   });
 
-  proxy.on('error', () => {
-    res.status(503).json({
-      error: 'Student Search service is starting or unavailable. Restart the app after installing requirements.'
-    });
+  proxy.on('error', (err) => {
+    console.error('Student API proxy error:', err.message);
+
+    if (!res.headersSent) {
+      res.status(503).json({
+        error: 'Student Search service unavailable.'
+      });
+    }
   });
 
   req.pipe(proxy);
 });
 
 
-// ================= START SERVER =================
+// ================= START SERVER ===============
 
 if (require.main === module) {
-  startStudentService();
 
-  app.listen(3000, () => {
-    console.log('Open http://localhost:3000');
+  // Start Flask locally only when no deployed service URL is configured.
+  if (!process.env.STUDENT_SERVICE_URL) {
+    startStudentService();
+  }
+
+  const PORT = process.env.PORT || 3000;
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on port ${PORT}`);
   });
+
+  const stop = () => {
+    if (studentProcess) {
+      studentProcess.kill();
+    }
+    process.exit(0);
+  };
+
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
 
   const stop = () => {
     if (studentProcess) {
