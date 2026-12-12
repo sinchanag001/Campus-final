@@ -1109,40 +1109,16 @@ app.use('/student-api', (req, res) => {
 });
 
 
-// ================= START SERVER ===============
+
+ // ================= START SERVER ===============
 
 if (require.main === module) {
-
-  // Start Flask locally only when no deployed service URL is configured.
-  if (!process.env.STUDENT_SERVICE_URL) {
-    startStudentService();
-  }
-
   const PORT = process.env.PORT || 3000;
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });
-
-  const stop = () => {
-    if (studentProcess) {
-      studentProcess.kill();
-    }
-    process.exit(0);
-  };
-
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
 }
-
-
-  const stop = () => {
-    if (studentProcess) {
-      studentProcess.kill();
-    }
-
-    process.exit(0);
-  };
 
 module.exports = {
   app,
